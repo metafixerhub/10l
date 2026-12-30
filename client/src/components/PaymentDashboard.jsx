@@ -2,11 +2,10 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
 const PaymentDashboard = () => {
-  const [merchant, setMerchant] = useState(null);
   const [orders, setOrders] = useState([]);
   const [metrics, setMetrics] = useState(null);
-  const [authToken, setAuthToken] = useState(localStorage.getItem('merchantToken') || '');
-  const [loginForm, setLoginForm] = useState({ email: '', password: '' });
+  const [password, setPassword] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -17,24 +16,23 @@ const PaymentDashboard = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await axios.post(`${API_BASE}/api/auth/login`, loginForm);
+      const res = await axios.post(`${API_BASE}/api/auth/login`, { password });
       if (res.data.success) {
-        setAuthToken(res.data.data.token);
-        localStorage.setItem('merchantToken', res.data.data.token);
-        setMerchant(res.data.data);
-        fetchOrders(res.data.data.token);
+        setIsAuthenticated(true);
+        sessionStorage.setItem('masterPassword', password);
+        fetchOrders(password);
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Login failed');
+      setError(err.response?.data?.error || 'Invalid password');
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchOrders = async (token) => {
+  const fetchOrders = async (pwd) => {
     try {
       const res = await axios.get(`${API_BASE}/api/orders`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 'x-master-key': pwd }
       });
       if (res.data.success) {
         setOrders(res.data.data);
@@ -44,12 +42,11 @@ const PaymentDashboard = () => {
     }
   };
 
-  const fetchMetrics = async (token) => {
+  const fetchMetrics = async () => {
     try {
-      const masterKey = prompt('Enter Master Key for Admin Metrics:');
-      if (!masterKey) return;
+      const pwd = sessionStorage.getItem('masterPassword');
       const res = await axios.get(`${API_BASE}/api/orders/admin/metrics`, {
-        headers: { 'x-master-key': masterKey }
+        headers: { 'x-master-key': pwd }
       });
       if (res.data.success) {
         setMetrics(res.data.data);
@@ -60,39 +57,33 @@ const PaymentDashboard = () => {
   };
 
   useEffect(() => {
-    if (authToken) {
-      fetchOrders(authToken);
+    const storedPwd = sessionStorage.getItem('masterPassword');
+    if (storedPwd) {
+      setPassword(storedPwd);
+      setIsAuthenticated(true);
+      fetchOrders(storedPwd);
     }
-  }, [authToken]);
+  }, []);
 
-  if (!authToken) {
+  if (!isAuthenticated) {
     return (
       <div className="card auth-card">
-        <h2>Merchant Login</h2>
-        <p className="form-subtitle">Access your payment dashboard</p>
+        <h2>Admin Access</h2>
+        <p className="form-subtitle">Enter your Master Key password to access the payments dashboard</p>
         <form onSubmit={handleLogin} className="push-form">
           <div className="form-group">
-            <label>Email</label>
-            <input
-              type="email"
-              value={loginForm.email}
-              onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-              className="form-input"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Password</label>
+            <label>Password (Master Key)</label>
             <input
               type="password"
-              value={loginForm.password}
-              onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               className="form-input"
+              placeholder="Enter your Master Key"
               required
             />
           </div>
           <button type="submit" className="submit-btn" disabled={loading}>
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? 'Verifying...' : 'Enter'}
           </button>
           {error && <div className="status-message error-message">{error}</div>}
         </form>
@@ -103,10 +94,10 @@ const PaymentDashboard = () => {
   return (
     <div className="card payment-dashboard-card">
       <h2>Payment Dashboard</h2>
-      <p className="form-subtitle">Welcome, {merchant?.name || 'Merchant'}</p>
+      <p className="form-subtitle">Authenticated with Master Key</p>
       
       <div className="metrics-row">
-        <button className="submit-btn" onClick={() => fetchMetrics(authToken)}>
+        <button className="submit-btn" onClick={fetchMetrics}>
           Load Admin Metrics
         </button>
         {metrics && (
@@ -171,11 +162,11 @@ const PaymentDashboard = () => {
         className="submit-btn"
         style={{ marginTop: '1rem', background: '#ef4444' }}
         onClick={() => {
-          setAuthToken('');
-          localStorage.removeItem('merchantToken');
-          setMerchant(null);
+          setIsAuthenticated(false);
+          sessionStorage.removeItem('masterPassword');
           setOrders([]);
           setMetrics(null);
+          setPassword('');
         }}
       >
         Logout

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import DbBarChart from './components/DbBarChart';
-import ApiDocumentation from './components/ApiDocumentation';
+import PaymentDashboard from './components/PaymentDashboard';
 import './index.css';
 
 function App() {
@@ -10,7 +10,6 @@ function App() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Fetch data from our deployed Node.js backend on Render
     axios.get('https://one0l-server-point-234567.onrender.com/api/stats')
       .then(response => {
         if (response.data.success) {
@@ -31,7 +30,7 @@ function App() {
     <div className="app-container">
       <header className="header">
         <h1 className="title">MongoDB Atlas Dashboard</h1>
-        <p className="subtitle">Real-time Storage Usage Across 10 Clusters</p>
+        <p className="subtitle">Real-time Storage Usage & Payments System</p>
       </header>
       
       <main className="main-content">
@@ -69,7 +68,7 @@ function App() {
               </div>
             </div>
             
-            <ApiDocumentation />
+            <PaymentDashboard />
           </>
         )}
       </main>
